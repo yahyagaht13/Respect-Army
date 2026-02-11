@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>قطاع الجيش - FiveM</title>
+  <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore-compat.js"></script>
+  <style>
+    body { font-family: Arial; background: #0f2a1f; color: white; padding: 20px; }
+    .container { max-width: 900px; margin: auto; }
+    .login-box, .add-box { background: #222; padding: 20px; border-radius: 10px; margin: 20px 0; }
+    input, button { display: block; width: 100%; margin: 10px 0; padding: 10px; }
+    button { background: lime; color: black; border: none; cursor: pointer; }
+    .member { background: #333; padding: 10px; margin: 10px 0; border-radius: 5px; }
+    #status { color: yellow; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1 style="text-align:center;color:lime">🪖 قطاع الجيش</h1>
+    <div id="status">جاري التحميل...</div>
+
+    <!-- نموذج تسجيل الدخول -->
+    <div id="loginBox" class="login-box">
+      <h3>تسجيل الدخول (للقادة فقط)</h3>
+      <input id="email" type="email" placeholder="الإيميل">
+      <input id="password" type="password" placeholder="كلمة المرور">
+      <button onclick="login()">دخول</button>
+      <button onclick="logout()" id="logoutBtn" style="display:none;background:red;color:white;">خروج</button>
+    </div>
+
+    <!-- نموذج الإضافة (يظهر فقط بعد الدخول) -->
+    <div id="addBox" class="add-box" style="display:none;">
+      <h3>إضافة عضو جديد</h3>
+      <input id="code" placeholder="كود عسكري">
+      <input id="name" placeholder="الاسم">
+      <input id="rank" placeholder="الرتبة">
+      <button onclick="addMember()">أضف</button>
+    </div>
+
+    <div id="memberList"></div>
+  </div>
+
+  <script>
+    const config = {
+      // ← غيّر هنا بـ config مشروعك
+      apiKey: "AIzaSyDAhjm3DVEib-4oQ6gNXFUPtsQnGOGeJ8",
+      authDomain: "respect-army.firebaseapp.com",
+      projectId: "respect-army",
+      storageBucket: "respect-army.appspot.com"
+    };
+
+    firebase.initializeApp(config);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const status = document.getElementById('status');
+    const loginBox = document.getElementById('loginBox');
+    const addBox = document.getElementById('addBox');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const memberList = document.getElementById('memberList');
+
+    // مراقبة حالة الدخول
+    auth.onAuthStateChanged(user => {
+      if (user) {
+        status.innerText = 'مرحباً ' + (user.email || 'قائد') + ' ✓';
+        loginBox.style.display = 'none';
+        addBox.style.display = 'block';
+        logoutBtn.style.display = 'block';
+      } else {
+        status.innerText = 'غير مسجل الدخول (عرض فقط)';
+        loginBox.style.display = 'block';
+        addBox.style.display = 'none';
+        logoutBtn.style.display = 'none';
+      }
+    });
+
+    // عرض القائمة للجميع
+    db.collection('members').onSnapshot(snap => {
+      memberList.innerHTML = '';
+      snap.forEach(doc => {
+        const d = doc.data();
+        const div = document.createElement('div');
+        div.className = 'member';
+        div.innerHTML = `<strong>${d.code || ''}</strong> - ${d.name || ''} (${d.rank || '-'})`;
+        memberList.appendChild(div);
+      });
+      if (snap.empty) memberList.innerHTML = '<p>لا يوجد أعضاء بعد</p>';
+    });
+
+    // تسجيل دخول
+    function login() {
+      const email = document.getElementById('email').value;
+      const pass = document.getElementById('password').value;
+      auth.signInWithEmailAndPassword(email, pass)
+        .catch(e => alert('خطأ في الدخول: ' + e.message));
+    }
+
+    // خروج
+    function logout() {
+      auth.signOut();
+    }
+
+    // إضافة عضو (للمسجلين فقط)
+    function addMember() {
+      const code = document.getElementById('code').value.trim();
+      const name = document.getElementById('name').value.trim();
+      const rank = document.getElementById('rank').value.trim();
+      if (!code || !name) return alert('الكود والاسم مطلوبين');
+      db.collection('members').add({ code, name, rank })
+        .then(() => {
+          document.getElementById('code').value = '';
+          document.getElementById('name').value = '';
+          document.getElementById('rank').value = '';
+          alert('تم إضافة العضو');
+        })
+        .catch(e => alert('خطأ: ' + e.message));
+    }
+  </script>
+</body>
+</html>
